@@ -1926,6 +1926,13 @@ document.addEventListener("keydown",event => {
   }
 });
 const visibleViewportHeight = () => Math.min(window.innerHeight,window.visualViewport?.height || window.innerHeight);
+const hideKeyboardButton = $("#hide-keyboard");
+hideKeyboardButton.addEventListener("pointerdown",event => event.preventDefault());
+hideKeyboardButton.addEventListener("click",() => {
+  if (editor.contains(document.activeElement) || document.activeElement === editor) document.activeElement.blur();
+  hideKeyboardButton.hidden = true;
+  syncKeyboardLayout();
+});
 let keyboardBaselineHeight = visibleViewportHeight();
 let keyboardBaselineWidth = window.innerWidth;
 let keyboardBaselineLandscape = window.innerWidth > window.innerHeight;
@@ -1941,6 +1948,9 @@ function keepCaretVisible() {
 function syncKeyboardLayout() {
   const height = visibleViewportHeight();
   const focused = document.activeElement === editor || editor.contains(document.activeElement);
+  hideKeyboardButton.hidden = !focused || !matchMedia("(pointer:coarse)").matches || !editor.isContentEditable;
+  const visual = window.visualViewport;
+  hideKeyboardButton.style.setProperty("--keyboard-inset",Math.max(0,Math.round(innerHeight - (visual?.offsetTop || 0) - (visual?.height || innerHeight))) + "px");
   if (!focused) {
     keyboardBaselineHeight = height;
     keyboardBaselineWidth = window.innerWidth;
@@ -2003,3 +2013,4 @@ setInterval(() => {
   if (editor.isContentEditable && html() !== savedHtml) saveDraft();
 },60000);
 if (new URLSearchParams(location.hash.slice(1)).has("doc") || !restoreDraft()) loadDocument([...editor.children],name);
+
