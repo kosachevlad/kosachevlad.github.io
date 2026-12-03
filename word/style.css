@@ -75,6 +75,9 @@ body.keyboard-compact .titlebar{height:36px;padding:2px 8px}
 body.keyboard-compact .titlebar .quick,body.keyboard-compact .titlebar #title,body.keyboard-compact .titlebar .title-actions{display:none}
 body.keyboard-compact .rotate-hint{display:flex}
 body.keyboard-compact .workspace{padding-block:6px}
+#hide-keyboard{position:fixed;z-index:12;right:12px;bottom:calc(12px + env(safe-area-inset-bottom) + var(--keyboard-inset,0px));display:flex;align-items:center;gap:6px;min-height:40px;padding:7px 12px;border:1px solid #b8c9df;border-radius:22px;background:#fff;color:#234b82;box-shadow:0 2px 10px #0003;font-size:13px;font-weight:600;touch-action:manipulation}
+#hide-keyboard:hover,#hide-keyboard:focus-visible{background:#eaf1fb}
+#hide-keyboard>span{white-space:nowrap}
 #editor{width:max-content;min-width:100%;outline:none;caret-color:#171717;cursor:text}
 .page{position:relative;width:var(--paper-width);min-height:var(--paper-height);background:#fff;margin:0 auto 19px;padding:var(--margin);border:1px solid #ccc;box-shadow:0 1px 2px #00000014;font-family:Calibri,"Segoe UI",Arial,sans-serif;font-size:11pt;line-height:1.15;overflow-wrap:anywhere}
 .page::before,.page::after{position:absolute;pointer-events:none;left:var(--vertical-ruler-left,-27px);width:17px}
@@ -373,3 +376,4 @@ body.keyboard-compact .titlebar{height:36px;font-size:12px}
   .large i{width:31px;height:31px}
   body.keyboard-compact .titlebar{height:36px}
 }
+
