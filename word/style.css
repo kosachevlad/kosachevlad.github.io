@@ -159,6 +159,8 @@ body.keyboard-compact .workspace{padding-block:6px}
 .table-tools.object-tools button{width:auto;min-width:72px;padding:0 8px;font-size:12px}
 .table-tools.object-tools input[type=color]{width:34px;height:34px;padding:2px;background:#fff;border:0;cursor:pointer}
 .table-tools.object-tools select{height:34px;background:#30323a;color:#fff;border:1px solid #51535b}
+.table-merge-menu{display:flex;gap:2px;padding:2px;border:1px solid #777;border-radius:4px;background:#30323a}
+.table-tools.object-tools .table-merge-menu button{min-width:52px;background:#41434b}
 .table-tools.object-tools .table-tools-close{min-width:34px;width:34px;font-size:22px;line-height:1;margin-left:auto}
 @media(max-width:600px){.table-tools{width:calc(100vw - 16px);max-width:calc(100vw - 16px)!important}}
 .table-design-ribbon{gap:0;height:112px}
