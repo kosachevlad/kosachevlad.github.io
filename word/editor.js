@@ -1111,6 +1111,7 @@ function tableButton(label,handler) {
   return button;
 }
 function tableFocus(cell,keepSelection=false) {
+  if (typeof mergeMenu !== "undefined") mergeMenu.hidden = true;
   tableToolsDismissed = false;
   selectedCells.forEach(item => item.classList.remove("table-selected"));
   selectedCells = keepSelection ? selectedCells : [cell];
@@ -1235,25 +1236,79 @@ tableButton("Видалити стовпець",() => editTable((table,cell) => 
   if (table.rows[0].cells.length === 1) table.remove();
   else for (const row of table.rows) row.cells[column]?.remove();
 }));
-tableButton("Об’єднати",() => editTable((_table,cell) => {
-  const row = cell.parentElement;
-  const cells = selectedCells.filter(item => item.parentElement === row).sort((a,b) => a.cellIndex-b.cellIndex);
-  if (cells.length === 1 && row.cells.length > 1) {
-    const neighbor = row.cells[cell.cellIndex+1] || row.cells[cell.cellIndex-1];
-    cells.push(neighbor);
-    cells.sort((a,b) => a.cellIndex-b.cellIndex);
+function tableCellGrid(table) {
+  const grid = [], positions = new Map();
+  for (const [y,row] of [...table.rows].entries()) {
+    grid[y] ||= [];
+    let x = 0;
+    for (const cell of row.cells) {
+      while (grid[y][x]) x++;
+      const width = cell.colSpan, height = cell.rowSpan;
+      positions.set(cell,{x,y,width,height});
+      for (let dy=0;dy<height;dy++) {
+        grid[y+dy] ||= [];
+        for (let dx=0;dx<width;dx++) grid[y+dy][x+dx] = cell;
+      }
+      x += width;
+    }
   }
-  if (cells.length < 2 || cells.some((item,index) => item.cellIndex !== cells[0].cellIndex+index)) return;
-  const first = cells[0];
-  for (const item of cells.slice(1)) {
-    for (const child of [...item.childNodes]) first.append(child);
-    first.colSpan += item.colSpan;
-    item.remove();
+  return {grid,positions};
+}
+function mergeNeighbor(table,cell,direction) {
+  const {grid,positions} = tableCellGrid(table);
+  const current = positions.get(cell);
+  if (!current) return null;
+  const {x,y,width,height} = current;
+  const point = {left:[x-1,y],right:[x+width,y],up:[x,y-1],down:[x,y+height]}[direction];
+  const neighbor = grid[point[1]]?.[point[0]];
+  const other = positions.get(neighbor);
+  if (!other || neighbor === cell) return null;
+  if (direction === "left" || direction === "right")
+    return other.y === y && other.height === height && (direction === "left" ? other.x+other.width === x : x+width === other.x) ? neighbor : null;
+  return other.x === x && other.width === width && (direction === "up" ? other.y+other.height === y : y+height === other.y) ? neighbor : null;
+}
+const mergeMenu = document.createElement("div");
+mergeMenu.className = "table-merge-menu";
+mergeMenu.setAttribute("role","menu");
+mergeMenu.setAttribute("aria-label","Напрямок об’єднання");
+mergeMenu.hidden = true;
+tableTools.append(mergeMenu);
+const mergeButton = tableButton("Об’єднати",() => {
+  if (!activeCell?.isConnected) return;
+  mergeMenu.replaceChildren();
+  for (const [direction,label] of [["left","Вліво"],["right","Вправо"],["up","Вгору"],["down","Вниз"]]) {
+    if (!mergeNeighbor(activeCell.closest("table"),activeCell,direction)) continue;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("role","menuitem");
+    button.textContent = label;
+    button.addEventListener("pointerdown",event => event.preventDefault());
+    button.addEventListener("click",() => {
+      mergeMenu.hidden = true;
+      mergeButton.setAttribute("aria-expanded","false");
+      editTable((table,cell) => {
+        const neighbor = mergeNeighbor(table,cell,direction);
+        if (!neighbor) return;
+        const first = direction === "left" || direction === "up" ? neighbor : cell;
+        const second = first === cell ? neighbor : cell;
+        for (const child of [...second.childNodes]) first.append(child);
+        if (direction === "left" || direction === "right") first.colSpan += second.colSpan;
+        else first.rowSpan += second.rowSpan;
+        second.remove();
+        tableFocus(first);
+        selectingCells = false;
+        selectCellsButton.setAttribute("aria-pressed","false");
+      });
+    });
+    mergeMenu.append(button);
   }
-  tableFocus(first);
-  selectingCells = false;
-  selectCellsButton.setAttribute("aria-pressed","false");
-}));
+  mergeMenu.hidden = !mergeMenu.childElementCount;
+  mergeButton.setAttribute("aria-expanded",String(!mergeMenu.hidden));
+  positionTableTools();
+});
+mergeButton.setAttribute("aria-haspopup","menu");
+mergeButton.setAttribute("aria-expanded","false");
+mergeButton.after(mergeMenu);
 tableButton("Розділити",() => editTable((table,cell) => {
   if (cell.colSpan === 1) {
     for (const row of table.rows) for (const item of row.cells) item.colSpan *= 2;
