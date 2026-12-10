@@ -331,13 +331,34 @@ const Docx = (() => {
     }
     function table(node) {
       const rows = [...node.rows];
-      const columns = Math.max(1,...rows.map(row => [...row.cells].reduce((sum,cell) => sum+cell.colSpan,0)));
+      const occupied = [], rowEntries = [];
+      for (const [y,row] of rows.entries()) {
+        occupied[y] ||= [];
+        let x = 0;
+        for (const cell of row.cells) {
+          while (occupied[y][x]) x++;
+          for (let dy=0;dy<cell.rowSpan;dy++) {
+            occupied[y+dy] ||= [];
+            for (let dx=0;dx<cell.colSpan;dx++) occupied[y+dy][x+dx] = {cell,start:x,continuation:dy>0};
+          }
+          x += cell.colSpan;
+        }
+      }
+      for (const [y,row] of rows.entries()) {
+        rowEntries[y] = [];
+        for (let x=0;x<(occupied[y]?.length||0);) {
+          const entry = occupied[y][x];
+          if (entry && entry.start === x) rowEntries[y].push(entry);
+          x += entry?.cell.colSpan || 1;
+        }
+      }
+      const columns = Math.max(1,...occupied.slice(0,rows.length).map(row => row.length));
       const columnWidth = Math.round(9026/columns);
       const borders = ["top","left","bottom","right","insideH","insideV"].map(side => '<w:'+side+' w:val="single" w:sz="4" w:color="404040"/>').join("");
       const grid = '<w:tblGrid>' + ('<w:gridCol w:w="'+columnWidth+'"/>').repeat(columns) + "</w:tblGrid>";
       return '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>'+borders+'</w:tblBorders></w:tblPr>'+grid+
-        rows.map((row,rowIndex) => '<w:tr>'+(rowIndex === 0 && (node.dataset.headerRow === "true" || !node.hasAttribute("data-header-row") && row.cells[0]?.tagName === "TH") ? '<w:trPr><w:tblHeader w:val="true"/></w:trPr>' : "")+[...row.cells].map(cell => {
-          const content = blocks(cell);
+        rows.map((row,rowIndex) => '<w:tr>'+(rowIndex === 0 && (node.dataset.headerRow === "true" || !node.hasAttribute("data-header-row") && row.cells[0]?.tagName === "TH") ? '<w:trPr><w:tblHeader w:val="true"/></w:trPr>' : "")+rowEntries[rowIndex].map(({cell,continuation}) => {
+          const content = continuation ? "" : blocks(cell);
           const computed = getComputedStyle(cell);
           const background = hex(computed.backgroundColor);
           const alignment = {top:"top",middle:"center",bottom:"bottom"}[cell.style.verticalAlign];
@@ -353,7 +374,8 @@ const Docx = (() => {
             (background ? '<w:shd w:fill="'+background+'"/>' : "")+
             '<w:tcBorders>'+cellBorders+'</w:tcBorders>'+
             (alignment ? tag("vAlign",alignment) : "")+
-            (cell.colSpan>1?tag("gridSpan",cell.colSpan):"")+"</w:tcPr>"+(content||"<w:p/>")+(content.endsWith("</w:tbl>")?"<w:p/>":"")+"</w:tc>";
+            (cell.colSpan>1?tag("gridSpan",cell.colSpan):"")+
+            (cell.rowSpan>1?'<w:vMerge w:val="'+(continuation?"continue":"restart")+'"/>':"")+"</w:tcPr>"+(content||"<w:p/>")+(content.endsWith("</w:tbl>")?"<w:p/>":"")+"</w:tc>";
         }).join("")+"</w:tr>").join("")+"</w:tbl>";
     }
     const blockSelector = "p,div,ol,ul,table,h1,h2,h3,h4,h5,h6,blockquote";
@@ -666,13 +688,29 @@ const Docx = (() => {
         }
         if (node.localName === "tbl") {
           const table = document.createElement("table");
+          let previousGrid = [];
           for (const tr of children(node).filter(item => item.localName === "tr")) {
             const row = table.insertRow();
             const isHeader = !!child(child(tr,"trPr"),"tblHeader");
+            const currentGrid = [];
+            let column = 0;
             for (const tc of children(tr).filter(item => item.localName === "tc")) {
               const properties = child(tc,"tcPr");
+              const span = Math.min(64,+value(properties,"gridSpan")||1);
+              const verticalMerge = child(properties,"vMerge");
+              if (verticalMerge && attr(verticalMerge,"val") !== "restart") {
+                const above = previousGrid[column];
+                if (above) {
+                  above.rowSpan++;
+                  for (let dx=0;dx<span;dx++) currentGrid[column+dx] = above;
+                }
+                column += span;
+                continue;
+              }
               const cell = document.createElement(isHeader ? "th" : "td");
               row.append(cell);
+              for (let dx=0;dx<span;dx++) currentGrid[column+dx] = cell;
+              column += span;
               const shade = attr(child(properties,"shd"),"fill");
               if (/^[0-9a-f]{6}$/i.test(shade)) cell.style.backgroundColor = "#"+shade;
               const cellBorders = child(properties,"tcBorders");
@@ -691,10 +729,11 @@ const Docx = (() => {
               }
               const alignment = value(properties,"vAlign");
               if ({top:1,center:1,bottom:1}[alignment]) cell.style.verticalAlign = alignment === "center" ? "middle" : alignment;
-              cell.colSpan = Math.min(64,+value(child(tc,"tcPr"),"gridSpan")||1);
+              cell.colSpan = span;
               await fillBlocks(cell,children(tc));
               if (!cell.firstChild) cell.append(document.createElement("br"));
             }
+            previousGrid = currentGrid;
           }
           if (table.rows.length) parent.append(table);
           stack = [];
@@ -765,3 +804,4 @@ const Docx = (() => {
   }
   return {read,write,makeShape,shapeNames,listMarkerSize};
 })();
+
