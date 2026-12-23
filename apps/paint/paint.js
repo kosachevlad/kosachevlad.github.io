@@ -6,6 +6,7 @@ const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navig
 if(isMobile)document.documentElement.classList.add('mobile-device');
 let pan=null;
 let draftReady=false,draftError='';const DRAFT_KEY='learning-paint-draft-v1';
+const HINTS_KEY='learning-paint-show-hints-v1';let showHints=true;try{showHints=localStorage.getItem(HINTS_KEY)!=='false'}catch(error){/* Defaults to visible when storage is unavailable. */}
 // The selection outline lives on a separate overlay and is never saved into the image.
 const frame=canvas.parentElement;frame.style.position='relative';
 const overlay=document.createElement('canvas');overlay.width=canvas.width;overlay.height=canvas.height;
@@ -18,7 +19,8 @@ function white(){ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.heig
 function restore(i){if(curve){cancelCurve();return}if(i<0||i>=history.length)return;cursor=i;ctx.putImageData(history[i],0,0);selection=null;drawSelection();dirty=true;document.querySelector('#changed').textContent=' *';saveDraft()}
 function setTool(t){if(curve)commitCurve();tool=t;pan=null;board.style.touchAction=t==='hand'?'none':'';selection=null;drawSelection();document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));canvas.style.cursor=t==='zoom'?'zoom-in':t==='zoom-out'?'zoom-out':t==='hand'?'grab':'crosshair';refresh()}
 document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));document.querySelector('#shapes').onchange=e=>{if(e.target.value){shape=e.target.value;setTool('shape')}};
-function refresh(){status.textContent='Масштаб: '+Math.round(zoom*100)+'% · Товщина: '+width+(curve?(curve.stage===1?' · Крива: натисніть або протягніть для першого згину':' · Крива: натисніть або протягніть для другого згину'):(tool==='curve'?' · Крива: протягніть, щоб намалювати пряму':tool==='hand'?' · Перетягуйте полотно пальцем':tool==='zoom-out'?' · Торкніться полотна, щоб віддалити':''));canvas.style.width=canvas.width*zoom+'px';canvas.style.height=canvas.height*zoom+'px';overlay.width=canvas.width;overlay.height=canvas.height;overlay.style.width=canvas.style.width;overlay.style.height=canvas.style.height;drawSelection()}
+function refresh(){document.querySelector('#toggleHints').textContent=showHints?'Не показувати підказки':'Показувати підказки';status.textContent='Масштаб: '+Math.round(zoom*100)+'% · Товщина: '+width+(showHints?(curve?(curve.stage===1?' · Крива: натисніть або протягніть для першого згину':' · Крива: натисніть або протягніть для другого згину'):(tool==='curve'?' · Крива: протягніть, щоб намалювати пряму':tool==='hand'?' · Перетягуйте полотно пальцем':tool==='zoom-out'?' · Торкніться полотна, щоб віддалити':'')):'');canvas.style.width=canvas.width*zoom+'px';canvas.style.height=canvas.height*zoom+'px';overlay.width=canvas.width;overlay.height=canvas.height;overlay.style.width=canvas.style.width;overlay.style.height=canvas.style.height;drawSelection()}
+document.querySelector('#toggleHints').onclick=()=>{showHints=!showHints;try{localStorage.setItem(HINTS_KEY,String(showHints))}catch(error){}refresh()};
 document.querySelectorAll('[data-width]').forEach(b=>b.onclick=()=>{width=+b.dataset.width;refresh()});document.querySelector('#undo').onclick=()=>restore(cursor-1);document.querySelector('#redo').onclick=()=>restore(cursor+1);
 document.querySelector('#clear').onclick=()=>{if(confirm('Очистити полотно?')){curve=null;gesture=null;white();record();selection=null;drawSelection()}};document.querySelector('#new').onclick=()=>{if(!dirty||confirm('Створити новий малюнок? Незбережені зміни буде втрачено.')){curve=null;gesture=null;white();selection=null;drawSelection();history=[];cursor=-1;record();dirty=false;document.querySelector('#changed').textContent='';document.querySelector('#filename').textContent='Малюнок.png';saveDraft()}};
 document.querySelector('#open').onclick=()=>document.querySelector('#file').click();document.querySelector('#file').onchange=e=>{let f=e.target.files[0];if(!f)return;if(dirty&&!confirm('Замінити незбережений малюнок?')){e.target.value='';return}let u=URL.createObjectURL(f),img=new Image();img.onload=()=>{curve=null;gesture=null;canvas.width=img.width;canvas.height=img.height;white();ctx.drawImage(img,0,0);selection=null;history=[];cursor=-1;record();dirty=false;document.querySelector('#changed').textContent='';document.querySelector('#filename').textContent=f.name;URL.revokeObjectURL(u);refresh();saveDraft()};img.onerror=()=>{URL.revokeObjectURL(u);alert('Не вдалося відкрити зображення')};img.src=u;e.target.value=''};
@@ -75,7 +77,7 @@ function saveDraft(){
  catch(error){draftError='Автозбереження недоступне або бракує місця. Збережіть малюнок у файл PNG.';console.warn('Paint draft could not be saved',error)}
  showDraftStatus();
 }
-function showDraftStatus(){let el=document.querySelector('#draftStatus');if(!el){el=document.createElement('span');el.id='draftStatus';el.setAttribute('role','status');status.after(el)}el.textContent=draftError?' ⚠ '+draftError:' · Автозбереження увімкнено';el.style.color=draftError?'#a30000':'#555'}
+function showDraftStatus(){let el=document.querySelector('#draftStatus');if(!el){el=document.createElement('span');el.id='draftStatus';el.setAttribute('role','status');status.after(el)}el.textContent=draftError?'⚠ '+draftError:''}
 function loadDraft(){
  let saved;try{saved=localStorage.getItem(DRAFT_KEY)}catch(error){draftReady=true;draftError='Автозбереження недоступне. Збережіть малюнок у файл PNG.';showDraftStatus();return}
  if(!saved){draftReady=true;showDraftStatus();return}
@@ -92,6 +94,7 @@ const topMenus=[...document.querySelectorAll('nav details')];
 document.addEventListener('click',e=>{topMenus.forEach(menu=>{if(!menu.contains(e.target))menu.open=false})});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')topMenus.forEach(menu=>menu.open=false)});
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&curve){e.preventDefault();cancelCurve();return}if(e.key==='Enter'&&curve){e.preventDefault();commitCurve();return}if(!(e.ctrlKey||e.metaKey))return;let k=e.key.toLowerCase();if(k==='s'){e.preventDefault();save(e.shiftKey)}else if(k==='z'){e.preventDefault();restore(cursor+(e.shiftKey?1:-1))}else if(k==='y'){e.preventDefault();restore(cursor+1)}});window.addEventListener('beforeunload',e=>{saveDraft();if(dirty){e.preventDefault();e.returnValue=''}});refresh();loadDraft();
+
 
 
 
