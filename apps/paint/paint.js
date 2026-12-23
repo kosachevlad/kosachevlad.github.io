@@ -6,7 +6,7 @@ const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navig
 if(isMobile)document.documentElement.classList.add('mobile-device');
 let pan=null;
 let draftReady=false,draftError='';const DRAFT_KEY='learning-paint-draft-v1';
-const HINTS_KEY='learning-paint-show-hints-v1';let showHints=true;try{showHints=localStorage.getItem(HINTS_KEY)!=='false'}catch(error){/* Defaults to visible when storage is unavailable. */}
+const HINTS_KEY='learning-paint-show-hints-v1';let showHints=false;try{showHints=localStorage.getItem(HINTS_KEY)==='true'}catch(error){/* Hints stay hidden when storage is unavailable. */}
 // The selection outline lives on a separate overlay and is never saved into the image.
 const frame=canvas.parentElement;frame.style.position='relative';
 const overlay=document.createElement('canvas');overlay.width=canvas.width;overlay.height=canvas.height;
